@@ -75,8 +75,8 @@ function isRateLimited(ip, now = Date.now()) {
 }
 
 function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length > 0) return fwd.split(',')[0].trim();
+  const real = req.headers['x-real-ip'];
+  if (typeof real === 'string' && real.length > 0) return real.trim();
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -87,11 +87,18 @@ function sendJson(res, status, obj) {
 }
 
 function serveStatic(req, res) {
-  let urlPath = decodeURIComponent(req.url.split('?')[0]);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(req.url.split('?')[0]);
+  } catch {
+    res.writeHead(400);
+    res.end('bad request');
+    return;
+  }
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
 
   const filePath = path.normalize(path.join(ROOT, urlPath));
-  if (!filePath.startsWith(ROOT)) {
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end('forbidden');
     return;
